@@ -1,0 +1,19 @@
+# .NET
+backend/bin/
+backend/obj/
+*.user
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Fotografías subidas en desarrollo local
+uploads/
+
+# Editores y sistema
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
