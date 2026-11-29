@@ -1,0 +1,50 @@
+<app-navbar />
+<main class="angosto" style="max-width:860px">
+  <div class="encabezado-pagina">
+    <div>
+      <span class="etiqueta-sistema">CENTRO DE ALERTAS</span>
+      <h1>Avisos y notificaciones</h1>
+    </div>
+    <button class="boton boton--secundario" type="button" (click)="marcarTodas()">
+      Marcar todos como leídos
+    </button>
+  </div>
+
+  <div class="aviso aviso--info" *ngIf="cargando()">
+    <p>Cargando notificaciones...</p>
+  </div>
+
+  <div class="aviso aviso--error" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }}</p>
+  </div>
+
+  <div class="panel" *ngIf="!cargando() && !errorCarga() && lista().length === 0">
+    <p class="mb-0">No tiene avisos registrados por el momento.</p>
+  </div>
+
+  <ul class="notificaciones" *ngIf="!cargando() && lista().length > 0">
+    <li *ngFor="let n of lista()"
+        class="notificacion"
+        [class.notificacion--emergencia]="!n.leida && n.tipo === 'emergencia'"
+        [class.notificacion--nueva]="!n.leida && n.tipo !== 'emergencia'">
+      <span class="notificacion__punto" aria-hidden="true"></span>
+      <div class="notificacion__cuerpo">
+        <p class="notificacion__texto mb-0">{{ n.mensaje }}</p>
+        <a class="referencia notificacion__enlace" [routerLink]="['/incidencia', n.idIncidencia]" (click)="marcarUna(n)">
+          Ver {{ n.numeroReferencia }} →
+        </a>
+        <div class="notificacion__pie">
+          <span class="notificacion__hora">{{ fechaHoraCorta(n.fechaCreacion) }}</span>
+          <button *ngIf="!n.leida"
+                  type="button"
+                  class="boton boton--secundario boton--chico"
+                  (click)="marcarUna(n)">
+            Marcar como leído
+          </button>
+          <span *ngIf="n.leida" class="notificacion__leido">Leído</span>
+        </div>
+      </div>
+    </li>
+  </ul>
+</main>
+<app-footer />

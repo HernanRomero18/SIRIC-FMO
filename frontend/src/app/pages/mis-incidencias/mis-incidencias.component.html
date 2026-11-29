@@ -1,0 +1,121 @@
+<app-navbar />
+<main [class.vista-detalle-movil]="vistaDetalleMovil()">
+  <div class="encabezado-pagina encabezado-lista">
+    <div>
+      <span class="etiqueta-sistema">SEGUIMIENTO</span>
+      <h1>Mis reportes enviados</h1>
+      <p>Seleccione un reporte de la lista para ver su avance.</p>
+    </div>
+    <a class="boton" routerLink="/nueva-incidencia">+ Reportar un daño</a>
+  </div>
+
+  <div class="aviso aviso--info" *ngIf="cargando()">
+    <p>Cargando sus reportes...</p>
+  </div>
+
+  <div class="aviso aviso--error" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }}</p>
+  </div>
+
+  <div class="panel" *ngIf="!cargando() && !errorCarga() && lista().length === 0">
+    <p class="mb-0">Aún no ha enviado ningún reporte de daño. Presione <strong>+ Reportar un daño</strong> para registrar uno.</p>
+  </div>
+
+  <div class="bandeja-dividida bandeja-movil" [class.ver-detalle]="vistaDetalleMovil()" *ngIf="!cargando() && lista().length > 0">
+    <section class="bandeja-lista" aria-label="Mis reportes">
+      <div class="bandeja-items">
+        <button type="button"
+                class="item-bandeja"
+                *ngFor="let item of lista()"
+                [id]="'item-' + item.idIncidencia"
+                [class.item-bandeja--activo]="itemActivo()?.idIncidencia === item.idIncidencia"
+                (click)="seleccionar(item)">
+          <div class="item-bandeja__top">
+            <span class="referencia">{{ item.numeroReferencia }}</span>
+            <span class="estado" [ngClass]="estadoCss(item.estado)">{{ etiquetaEstado(item.estado) }}</span>
+          </div>
+          <div class="item-bandeja__titulo">{{ item.categoria }}</div>
+          <div class="item-bandeja__lugar">{{ item.edificio }} · {{ item.espacio }}</div>
+          <div class="item-bandeja__pie">
+            <span class="texto-suave" style="font-size:0.78rem;">Enviado el {{ fechaCorta(item.fechaRegistro) }}</span>
+            <span class="marca-recurrente" *ngIf="item.pendienteConformidad">Falta conformidad</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <aside class="bandeja-visor" *ngIf="itemActivo() as sel">
+      <button type="button" class="boton boton--secundario boton-volver" (click)="volverALista()">
+        ← Volver a mis reportes
+      </button>
+      <div class="panel visor-ficha">
+        <div class="visor-ficha__cabeza">
+          <div>
+            <span class="etiqueta-sistema">ESTADO DEL REPORTE</span>
+            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-top:0.2rem;">
+              <h2 style="margin:0; font-size:1.35rem; color: var(--vino);">{{ sel.numeroReferencia }}</h2>
+              <span class="estado" [ngClass]="estadoCss(sel.estado)">{{ etiquetaEstado(sel.estado) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="visor-progreso" *ngIf="sel.estado !== 'descartada'">
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 1" [class.actual]="pasoActual(sel.estado) === 1">
+            <span class="paso-punto">1</span>
+            <span>Recibida</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 2"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 2" [class.actual]="pasoActual(sel.estado) === 2">
+            <span class="paso-punto">2</span>
+            <span>Asignada</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 3"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 3" [class.actual]="pasoActual(sel.estado) === 3">
+            <span class="paso-punto">3</span>
+            <span>En proceso</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 4"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 4" [class.actual]="pasoActual(sel.estado) === 4">
+            <span class="paso-punto">✓</span>
+            <span>Finalizada</span>
+          </div>
+        </div>
+
+        <dl class="datos visor-datos">
+          <dt>Categoría</dt>
+          <dd>{{ sel.categoria }}</dd>
+
+          <dt>Ubicación</dt>
+          <dd>{{ sel.edificio }} — {{ sel.espacio }}</dd>
+
+          <dt>Departamento</dt>
+          <dd>{{ sel.departamento }}</dd>
+
+          <dt>Descripción</dt>
+          <dd style="font-style:italic;color:var(--tinta-suave)">{{ sel.descripcion }}</dd>
+
+          <dt>Fecha de envío</dt>
+          <dd>{{ fechaCorta(sel.fechaRegistro) }}</dd>
+
+          <dt>Fotografías</dt>
+          <dd>{{ sel.totalFotos }} {{ sel.totalFotos === 1 ? 'foto adjunta' : 'fotos adjuntas' }}</dd>
+
+          <ng-container *ngIf="sel.criterioCierre">
+            <dt>{{ sel.estado === 'finalizada' ? 'Resolución' : 'Motivo' }}</dt>
+            <dd>{{ sel.criterioCierre }}</dd>
+          </ng-container>
+        </dl>
+
+        <div class="visor-acciones">
+          <a class="boton boton--grande" [routerLink]="['/incidencia', sel.idIncidencia]">
+            Ver detalles →
+          </a>
+          <a class="boton boton--secundario boton--grande" [routerLink]="['/comprobante', sel.idIncidencia]">
+            Comprobante
+          </a>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+<app-footer />

@@ -1,0 +1,156 @@
+<app-navbar />
+<main>
+  <div class="encabezado-pagina">
+    <div>
+      <h1>Cuentas de usuario</h1>
+      <p>Administre las cuentas de supervisores, administradores y reportantes.</p>
+    </div>
+    <button class="boton" type="button" (click)="prepararNueva()">Crear cuenta</button>
+  </div>
+
+  <div class="aviso aviso--exito" *ngIf="mensajeExito()" role="status">
+    <p>{{ mensajeExito() }}</p>
+  </div>
+  <div class="aviso aviso--senal" *ngIf="mensajeAviso()" role="status">
+    <p>{{ mensajeAviso() }}</p>
+  </div>
+  <div class="aviso aviso--error" *ngIf="mensajeError()" role="alert">
+    <p>{{ mensajeError() }}</p>
+  </div>
+
+  <section class="panel mb-1">
+    <form class="filtros mb-0" (submit)="$event.preventDefault()">
+      <div class="campo">
+        <label for="c-buscar">Buscar</label>
+        <input type="search" id="c-buscar" name="buscar" [(ngModel)]="buscar" placeholder="Nombre o correo">
+      </div>
+      <div class="campo">
+        <label for="c-rol">Rol</label>
+        <select id="c-rol" name="rol" [(ngModel)]="filtroRol">
+          <option value="">Todos</option>
+          <option value="reportante">Reportante</option>
+          <option value="supervisor">Supervisor</option>
+          <option value="administrador">Administrador</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="c-estado">Estado</label>
+        <select id="c-estado" name="estado" [(ngModel)]="filtroEstado">
+          <option value="">Todas</option>
+          <option value="activas">Activas</option>
+          <option value="desactivadas">Desactivadas</option>
+        </select>
+      </div>
+    </form>
+  </section>
+
+  <div class="tabla-contenedor">
+    <table class="tabla-movil">
+      <caption class="solo-lectores">Cuentas registradas</caption>
+      <thead>
+        <tr>
+          <th scope="col">Nombre</th>
+          <th scope="col">Rol</th>
+          <th scope="col">Unidad o departamento</th>
+          <th scope="col">Estado</th>
+          <th scope="col"><span class="solo-lectores">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of filtradas()">
+          <td class="celda-principal" data-etiqueta="Nombre">
+            {{ c.nombreCompleto }}
+            <span class="secundario">{{ c.correo }}</span>
+          </td>
+          <td data-etiqueta="Rol">{{ capitalizar(c.rol) }}</td>
+          <td data-etiqueta="Unidad">{{ c.unidad || c.departamento }}</td>
+          <td data-etiqueta="Estado">
+            <span class="estado" [ngClass]="c.activo ? 'estado--finalizada' : 'estado--descartada'">
+              {{ c.activo ? 'Activa' : 'Desactivada' }}
+            </span>
+          </td>
+          <td data-etiqueta="Acciones">
+            <span class="texto-suave" *ngIf="c.idUsuario === miIdUsuario()">Su cuenta</span>
+            <div class="acciones" *ngIf="c.idUsuario !== miIdUsuario()">
+              <button class="boton boton--secundario boton--chico" type="button" (click)="cargarEdicion(c)">Editar</button>
+              <button *ngIf="c.activo" class="boton boton--peligro boton--chico" type="button" (click)="cambiarActivo(c, false)">
+                Desactivar
+              </button>
+              <button *ngIf="!c.activo" class="boton boton--secundario boton--chico" type="button" (click)="cambiarActivo(c, true)">
+                Activar
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="panel mt-1 angosto" id="nueva-cuenta">
+    <h2 class="seccion-titulo">{{ editandoId() ? 'Editar cuenta' : 'Crear cuenta' }}</h2>
+    <form (ngSubmit)="guardarCuenta()" novalidate>
+      <div class="fila-campos">
+        <div class="campo">
+          <label for="n-nombre">Nombre <span class="obligatorio">*</span></label>
+          <input type="text" id="n-nombre" name="nombre" [(ngModel)]="formNombre" required>
+        </div>
+        <div class="campo">
+          <label for="n-apellido">Apellido <span class="obligatorio">*</span></label>
+          <input type="text" id="n-apellido" name="apellido" [(ngModel)]="formApellido" required>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="n-correo">Correo electrónico <span class="obligatorio">*</span></label>
+        <input type="email" id="n-correo" name="correo" [(ngModel)]="formCorreo" required>
+      </div>
+
+      <div class="fila-campos">
+        <div class="campo">
+          <label for="n-rol">Rol <span class="obligatorio">*</span></label>
+          <select id="n-rol" name="rol" [(ngModel)]="formRol">
+            <option value="supervisor">Supervisor de ordenanzas</option>
+            <option value="administrador">Administrador</option>
+            <option value="reportante">Reportante</option>
+          </select>
+        </div>
+        <div class="campo" *ngIf="formRol === 'administrador'">
+          <label for="n-unidad">Unidad <span class="obligatorio">*</span></label>
+          <select id="n-unidad" name="unidad" [(ngModel)]="formUnidad">
+            <option *ngFor="let u of unidades()" [ngValue]="u.nombre">{{ u.nombre }}</option>
+          </select>
+        </div>
+        <div class="campo" *ngIf="formRol === 'reportante'">
+          <label for="n-comunidad">Tipo de comunidad <span class="obligatorio">*</span></label>
+          <select id="n-comunidad" name="tipoComunidad" [(ngModel)]="formTipoComunidad">
+            <option value="docente">Docente</option>
+            <option value="estudiante">Estudiante</option>
+            <option value="personal administrativo">Personal administrativo</option>
+            <option value="ordenanza">Ordenanza</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="n-depto">Departamento o unidad <span class="obligatorio">*</span></label>
+        <input type="text" id="n-depto" name="depto" [(ngModel)]="formDepto">
+      </div>
+
+      <div class="campo">
+        <label for="n-clave">{{ editandoId() ? 'Nueva contraseña temporal (opcional)' : 'Contraseña temporal *' }}</label>
+        <span class="ayuda">Mínimo 8 caracteres.</span>
+        <input type="text" id="n-clave" name="clave" [(ngModel)]="formClave">
+      </div>
+
+      <div class="acciones">
+        <button class="boton" type="submit" [disabled]="guardando()">
+          {{ editandoId() ? 'Guardar cambios' : 'Crear cuenta' }}
+        </button>
+        <button *ngIf="editandoId()" class="boton boton--secundario" type="button" (click)="prepararNueva()">
+          Cancelar edición
+        </button>
+      </div>
+    </form>
+  </section>
+</main>
+<app-footer />

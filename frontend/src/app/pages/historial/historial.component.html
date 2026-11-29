@@ -1,0 +1,107 @@
+<app-navbar />
+<main>
+  <div class="encabezado-pagina">
+    <div>
+      <h1>Historial de incidencias</h1>
+      <p>Consulte todos los reportes registrados, finalizados y descartados por edificio, categoría o fechas.</p>
+    </div>
+    <a class="boton boton--secundario" routerLink="/estadisticas">Ver estadísticas</a>
+  </div>
+
+  <section class="panel mb-1">
+    <form class="filtros mb-0" (ngSubmit)="consultar()">
+      <div class="campo">
+        <label for="h-edificio">Edificio</label>
+        <select id="h-edificio" name="edificio" [(ngModel)]="idEdificio">
+          <option [ngValue]="null">Todos los edificios</option>
+          <option *ngFor="let ed of edificios()" [ngValue]="ed.idEdificio">{{ ed.nombre }}</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="h-tipo">Categoría del daño</label>
+        <select id="h-tipo" name="categoria" [(ngModel)]="idCategoria">
+          <option [ngValue]="null">Todas las categorías</option>
+          <option *ngFor="let c of categorias()" [ngValue]="c.idCategoria">{{ c.nombre }}</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="h-desde">Desde</label>
+        <input type="date" id="h-desde" name="desde" [(ngModel)]="desde">
+      </div>
+      <div class="campo">
+        <label for="h-hasta">Hasta</label>
+        <input type="date" id="h-hasta" name="hasta" [(ngModel)]="hasta">
+      </div>
+      <div class="campo">
+        <button class="boton boton--ancho" type="submit" [disabled]="cargando()">Consultar</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="aviso aviso--error" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }}</p>
+  </div>
+
+  <div class="recurrentes-bloque" *ngIf="recurrentesVisibles().length > 0" role="status">
+    <p class="recurrentes-titulo">
+      ⚠ Daños recurrentes{{ nombreEdificioSeleccionado() ? ' en ' + nombreEdificioSeleccionado() : ' en el periodo' }}
+    </p>
+    <ul class="recurrentes-lista">
+      <li *ngFor="let r of recurrentesVisibles()" class="recurrente-item">
+        <span class="recurrente-edificio" *ngIf="!nombreEdificioSeleccionado()">{{ r.edificio }}</span>
+        <span class="recurrente-categoria">{{ r.categoria }}</span>
+        <span class="recurrente-cantidad">{{ r.cantidad }} veces</span>
+      </li>
+    </ul>
+  </div>
+
+  <p class="texto-suave">
+    <strong>{{ incidencias().length }} {{ incidencias().length === 1 ? 'incidencia' : 'incidencias' }}</strong>
+    {{ nombreEdificioSeleccionado() ? 'en ' + nombreEdificioSeleccionado() : 'encontradas' }}.
+  </p>
+
+  <div class="tabla-contenedor">
+    <table class="tabla-movil">
+      <caption class="solo-lectores">Resultado del historial</caption>
+      <thead>
+        <tr>
+          <th scope="col">Referencia</th>
+          <th scope="col">Categoría</th>
+          <th scope="col">Ubicación</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Reportada</th>
+          <th scope="col">Cierre y resolución</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of incidencias()">
+          <td class="celda-principal" data-etiqueta="Referencia">
+            <a class="referencia" [routerLink]="['/incidencia', item.idIncidencia]">{{ item.numeroReferencia }}</a>
+          </td>
+          <td data-etiqueta="Categoría">{{ item.categoria }}</td>
+          <td data-etiqueta="Ubicación">
+            {{ item.edificio }}
+            <span class="secundario">{{ item.espacio }}</span>
+          </td>
+          <td data-etiqueta="Estado">
+            <span class="estado" [ngClass]="estadoCss(item.estado)">{{ etiquetaEstado(item.estado) }}</span>
+          </td>
+          <td data-etiqueta="Reportada">{{ fechaCorta(item.fechaRegistro) }}</td>
+          <td data-etiqueta="Cerrada">
+            <ng-container *ngIf="item.fechaCierre; else abiertaTpl">
+              {{ fechaCorta(item.fechaCierre) }}
+              <span class="secundario">{{ item.criterioCierre }}</span>
+            </ng-container>
+            <ng-template #abiertaTpl>
+              <span class="texto-suave">Abierta</span>
+            </ng-template>
+          </td>
+        </tr>
+        <tr *ngIf="!cargando() && incidencias().length === 0">
+          <td colspan="6" class="texto-suave">No se encontraron incidencias en los filtros seleccionados.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<app-footer />
