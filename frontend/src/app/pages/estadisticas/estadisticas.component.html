@@ -1,0 +1,119 @@
+<app-navbar />
+<main>
+  <div class="encabezado-pagina">
+    <div>
+      <h1>Estadísticas de incidencias</h1>
+      <p>Resumen de reportes por categoría, ubicación y estado en el periodo seleccionado.</p>
+    </div>
+    <button class="boton boton--secundario" type="button" (click)="imprimir()">Descargar PDF</button>
+  </div>
+
+  <section class="panel mb-1 no-imprimir">
+    <form class="filtros mb-0" (ngSubmit)="cargar()">
+      <div class="campo">
+        <label for="e-desde">Desde</label>
+        <input type="date" id="e-desde" name="desde" [(ngModel)]="desde">
+      </div>
+      <div class="campo">
+        <label for="e-hasta">Hasta</label>
+        <input type="date" id="e-hasta" name="hasta" [(ngModel)]="hasta">
+      </div>
+      <div class="campo">
+        <button class="boton boton--ancho" type="submit" [disabled]="cargando()">Actualizar</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="aviso aviso--info" *ngIf="cargando()">
+    <p>Calculando estadísticas...</p>
+  </div>
+  <div class="aviso aviso--error" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }}</p>
+  </div>
+
+  <ng-container *ngIf="stats() as s">
+    <div class="totales">
+      <div class="total"><span>Reportadas</span><strong>{{ s.totales.reportadas }}</strong></div>
+      <div class="total"><span>Activas / abiertas</span><strong>{{ s.totales.abiertas }}</strong></div>
+      <div class="total"><span>Finalizadas</span><strong>{{ s.totales.finalizadas }}</strong></div>
+      <div class="total"><span>Descartadas</span><strong>{{ s.totales.descartadas }}</strong></div>
+    </div>
+
+    <div class="rejilla-2">
+      <section class="panel mt-0">
+        <h2 class="seccion-titulo">Por categoría del daño</h2>
+        <ul class="barras">
+          <li *ngFor="let item of s.porCategoria"
+              [class.destacada]="item.grupo === 'Agua y fontanería' || item.grupo === 'Electricidad'">
+            <span>{{ item.grupo }}</span>
+            <span class="pista"><span class="relleno" [style.width.%]="porcentaje(item.cantidad, s.porCategoria)"></span></span>
+            <span class="valor">{{ item.cantidad }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel mt-0">
+        <h2 class="seccion-titulo">Por edificio</h2>
+        <ul class="barras">
+          <li *ngFor="let item of s.porEdificio">
+            <span>{{ item.grupo }}</span>
+            <span class="pista"><span class="relleno" [style.width.%]="porcentaje(item.cantidad, s.porEdificio)"></span></span>
+            <span class="valor">{{ item.cantidad }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel ancho-completo">
+        <h2 class="seccion-titulo">Por ubicación (edificio y espacio)</h2>
+        <ul class="barras">
+          <li *ngFor="let item of s.porUbicacion">
+            <span>{{ item.grupo }}</span>
+            <span class="pista"><span class="relleno" [style.width.%]="porcentaje(item.cantidad, s.porUbicacion)"></span></span>
+            <span class="valor">{{ item.cantidad }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel ancho-completo">
+        <h2 class="seccion-titulo">Por estado</h2>
+        <ul class="barras">
+          <li *ngFor="let item of s.porEstado">
+            <span>{{ etiquetaEstado(item.grupo) }}</span>
+            <span class="pista"><span class="relleno" [style.width.%]="porcentaje(item.cantidad, s.porEstado)"></span></span>
+            <span class="valor">{{ item.cantidad }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel ancho-completo">
+        <h2 class="seccion-titulo">Daños recurrentes</h2>
+        <p class="texto-suave">Mismo tipo de daño 2 o más veces en el mismo edificio dentro del periodo.</p>
+        <div class="tabla-contenedor">
+          <table class="tabla-movil">
+            <caption class="solo-lectores">Tipos de daño recurrentes por edificio</caption>
+            <thead>
+              <tr>
+                <th scope="col">Edificio</th>
+                <th scope="col">Categoría</th>
+                <th scope="col" class="num">Incidencias</th>
+                <th scope="col"><span class="solo-lectores">Marca</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let rec of s.recurrentes">
+                <td class="celda-principal" data-etiqueta="Edificio">{{ rec.edificio }}</td>
+                <td data-etiqueta="Categoría">{{ rec.categoria }}</td>
+                <td data-etiqueta="Incidencias" class="num">{{ rec.cantidad }}</td>
+                <td data-etiqueta="Marca"><span class="marca-recurrente">Recurrente</span></td>
+              </tr>
+              <tr *ngIf="s.recurrentes.length === 0">
+                <td colspan="4" class="texto-suave">No hay daños recurrentes en el periodo seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </ng-container>
+</main>
+<app-footer />

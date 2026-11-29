@@ -1,0 +1,58 @@
+<app-navbar />
+<main>
+  <div class="aviso aviso--error angosto" style="margin-left:auto;margin-right:auto;max-width:540px" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }}</p>
+  </div>
+
+  <div class="aviso aviso--exito angosto" style="margin-left:auto;margin-right:auto;max-width:540px" *ngIf="recienEnviado()" role="status">
+    <p><strong>Su reporte fue enviado.</strong> Servicios Generales ya lo puede ver en su panel.</p>
+  </div>
+
+  <article class="boleta" *ngIf="data() as d" aria-labelledby="titulo-boleta">
+    <div class="boleta__cabeza">
+      <div>
+        <strong id="titulo-boleta">SIRIC · Comprobante de reporte</strong>
+        <p>UES · Facultad Multidisciplinaria Oriental</p>
+      </div>
+      <span class="sello">{{ etiquetaEstado(d.incidencia.estado) }}</span>
+    </div>
+
+    <div class="boleta__numero">
+      <span>Número de referencia</span>
+      <strong>{{ d.incidencia.numeroReferencia }}</strong>
+    </div>
+
+    <div class="boleta__cuerpo">
+      <dl class="datos">
+        <dt>Fecha y hora</dt>
+        <dd>{{ fechaHoraLarga(d.comprobante?.fechaHoraEmision || d.incidencia.fechaRegistro) }}</dd>
+        <dt>Tipo de daño</dt>
+        <dd>{{ d.incidencia.categoria }}</dd>
+        <dt>Ubicación</dt>
+        <dd>{{ d.incidencia.ubicacion }}</dd>
+        <dt>Evidencia</dt>
+        <dd>{{ d.incidencia.totalFotos }} {{ d.incidencia.totalFotos === 1 ? 'fotografía' : 'fotografías' }}</dd>
+        <dt>Reportado por</dt>
+        <dd>
+          {{ d.incidencia.reportante }}<br>
+          <span class="texto-suave">{{ d.incidencia.departamento }}</span>
+        </dd>
+        <dt>Estado</dt>
+        <dd><span class="estado" [ngClass]="estadoCss(d.incidencia.estado)">{{ etiquetaEstado(d.incidencia.estado) }}</span></dd>
+      </dl>
+
+    </div>
+
+    <div class="boleta__pie">
+      <p class="texto-suave">Guarde este número para consultar el estado de su reporte.</p>
+      <div class="acciones">
+        <button class="boton" type="button" (click)="imprimir()">Descargar PDF</button>
+        <a class="boton boton--secundario" [routerLink]="esSupervisor() ? '/panel' : '/mis-incidencias'">
+          {{ esSupervisor() ? 'Volver al panel' : 'Ver mis reportes' }}
+        </a>
+        <a class="boton boton--secundario" routerLink="/nueva-incidencia">Registrar otro</a>
+      </div>
+    </div>
+  </article>
+</main>
+<app-footer />

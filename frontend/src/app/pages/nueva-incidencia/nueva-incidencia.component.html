@@ -1,0 +1,174 @@
+<app-navbar />
+<main class="angosto" style="max-width: 780px;">
+  <div class="encabezado-pagina">
+    <div>
+      <span class="etiqueta-sistema">NUEVO REGISTRO</span>
+      <h1>Reportar daño en infraestructura</h1>
+      <p>Los campos con <span class="obligatorio">*</span> son obligatorios.</p>
+    </div>
+  </div>
+
+  <div class="resumen-errores visible" *ngIf="resumenErrores().length > 0" role="alert">
+    <h2>{{ resumenErrores().length === 1 ? 'Falta 1 dato para enviar' : 'Faltan ' + resumenErrores().length + ' datos para enviar' }}</h2>
+    <ul>
+      <li *ngFor="let e of resumenErrores()">{{ e }}</li>
+    </ul>
+  </div>
+
+  <form (ngSubmit)="onSubmit()" novalidate>
+    <section class="panel panel--teñido" *ngIf="esSupervisor()">
+      <h2 class="seccion-titulo">Origen del reporte</h2>
+      <fieldset class="campo">
+        <legend class="solo-lectores">¿Quién detectó el daño?</legend>
+        <div class="opciones-categoria">
+          <label class="opcion">
+            <input type="radio" name="origen" value="propio" [(ngModel)]="origenSupervisor"> Lo detecté yo
+          </label>
+          <label class="opcion">
+            <input type="radio" name="origen" value="cuenta" [(ngModel)]="origenSupervisor"> Ordenanza con cuenta
+          </label>
+          <label class="opcion">
+            <input type="radio" name="origen" value="nombre" [(ngModel)]="origenSupervisor"> Ordenanza sin cuenta
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="campo" *ngIf="origenSupervisor === 'cuenta'" [class.campo--error]="errOrdenanzaCuenta()">
+        <label for="cuenta-ordenanza">Cuenta del ordenanza <span class="obligatorio">*</span></label>
+        <select id="cuenta-ordenanza" name="cuentaOrdenanza" [(ngModel)]="idOrdenanzaCuenta">
+          <option [ngValue]="null">Seleccione el ordenanza...</option>
+          <option *ngFor="let o of ordenanzas()" [ngValue]="o.idUsuario">
+            {{ o.nombreCompleto }} ({{ o.correo }})
+          </option>
+        </select>
+        <p class="mensaje-campo">{{ errOrdenanzaCuenta() }}</p>
+      </div>
+
+      <div class="campo mb-0" *ngIf="origenSupervisor === 'nombre'" [class.campo--error]="errOrdenanzaNombre()">
+        <label for="nombre-ordenanza">Nombre del ordenanza <span class="obligatorio">*</span></label>
+        <input type="text" id="nombre-ordenanza" name="nombreOrdenanza" [(ngModel)]="nombreOrdenanzaExterno" placeholder="Ej.: Juan Pérez">
+        <p class="mensaje-campo">{{ errOrdenanzaNombre() }}</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="seccion-titulo">1. Tipo de daño <span class="obligatorio">*</span></h2>
+      <div class="campo mb-0" [class.campo--error]="errCategoria()">
+        <label for="categoria">Categoría del daño <span class="obligatorio">*</span></label>
+        <select id="categoria" name="categoria"
+                [ngModel]="idCategoriaSeleccionada()"
+                (ngModelChange)="onCategoriaChange($event)">
+          <option [ngValue]="null">Seleccione el tipo de daño...</option>
+          <option *ngFor="let cat of categorias()" [ngValue]="cat.idCategoria">
+            {{ cat.nombre }}{{ cat.urgenciaSugerida === 'alta' ? ' (urgencia alta)' : '' }}
+          </option>
+        </select>
+        <p class="mensaje-campo">{{ errCategoria() }}</p>
+      </div>
+
+      <div class="campo mb-0 mt-1" *ngIf="categoriaEsOtros()" [class.campo--error]="errDescripcionOtros()">
+        <label for="descripcion-otros">Especifique el tipo de daño <span class="obligatorio">*</span></label>
+        <input type="text" id="descripcion-otros" name="descripcionOtros"
+               [(ngModel)]="descripcionOtros"
+               placeholder="Describa brevemente el tipo de daño...">
+        <p class="mensaje-campo">{{ errDescripcionOtros() }}</p>
+      </div>
+
+      <div class="aviso-emergencia visible" *ngIf="esUrgenciaAltaPropuesta()" role="status">
+        <strong>Alerta de emergencia:</strong> Este daño se marcará con urgencia alta y notificará de inmediato a Servicios Generales.
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="seccion-titulo">2. Ubicación exacta</h2>
+      <div class="fila-campos">
+        <div class="campo mb-0" [class.campo--error]="errEdificio()">
+          <label for="edificio">Edificio <span class="obligatorio">*</span></label>
+          <select id="edificio" name="edificio" [ngModel]="idEdificioSeleccionado()" (ngModelChange)="onEdificioChange($event)" required>
+            <option [ngValue]="null">Seleccione el edificio...</option>
+            <option *ngFor="let ed of edificios()" [ngValue]="ed.idEdificio">{{ ed.nombre }}</option>
+          </select>
+          <p class="mensaje-campo">{{ errEdificio() }}</p>
+        </div>
+
+        <div class="campo mb-0" [class.campo--error]="errEspacio()">
+          <label for="espacio">Espacio / aula / área <span class="obligatorio">*</span></label>
+          <select id="espacio" name="espacio" [(ngModel)]="idUbicacionSeleccionada" [disabled]="espaciosFiltrados().length === 0" required>
+            <option [ngValue]="null">
+              {{ espaciosFiltrados().length > 0 ? 'Seleccione el espacio...' : 'Primero elija el edificio' }}
+            </option>
+            <option *ngFor="let ub of espaciosFiltrados()" [ngValue]="ub.idUbicacion">
+              {{ ub.nombre }}{{ ub.nivel ? ' (' + ub.nivel + ')' : '' }}
+            </option>
+          </select>
+          <p class="mensaje-campo">{{ errEspacio() }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="seccion-titulo">3. Descripción y unidad</h2>
+      <div class="campo" [class.campo--error]="errDepartamento()">
+        <label for="departamento">Departamento o unidad del reportante <span class="obligatorio">*</span></label>
+        <input type="text" id="departamento" name="departamento" [(ngModel)]="departamento">
+        <p class="mensaje-campo">{{ errDepartamento() }}</p>
+      </div>
+
+      <div class="campo mb-0" [class.campo--error]="errDescripcion()">
+        <label for="descripcion">Detalle del problema observado <span class="obligatorio">*</span></label>
+        <textarea id="descripcion" name="descripcion" [(ngModel)]="descripcion" maxlength="1000"
+                  placeholder="Describa qué está dañado y desde cuándo ocurre..."></textarea>
+        <p class="contador">{{ descripcion.length }} / 1000 caracteres</p>
+        <p class="mensaje-campo">{{ errDescripcion() }}</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="seccion-titulo">4. Evidencia fotográfica (1 a 5 fotos) <span class="obligatorio">*</span></h2>
+      <div class="campo mb-0" [class.campo--error]="errFotos()">
+        <div class="zona-fotos"
+             [class.zona-fotos--arrastrando]="arrastrando()"
+             (dragover)="onDragOver($event)"
+             (dragleave)="onDragLeave($event)"
+             (drop)="onDrop($event)">
+          <p class="mb-0"><strong>Adjunte fotografías del daño.</strong></p>
+          <p class="texto-suave">JPG, PNG o WebP · Máx. 5 MB por foto<span class="solo-escritorio-texto"> · Puede arrastrar imágenes aquí</span>.</p>
+          <!-- "capture" abre la cámara; sin "capture" el teléfono deja elegir de la galería -->
+          <div class="zona-fotos__botones">
+            <label class="boton boton--secundario zona-fotos__accion solo-tactil" for="fotos-camara">
+              Tomar foto
+            </label>
+            <label class="boton boton--secundario zona-fotos__accion" for="fotos">
+              <span class="solo-tactil-texto">Elegir de la galería</span>
+              <span class="solo-escritorio-texto">Elegir fotos</span>
+            </label>
+          </div>
+          <input type="file" id="fotos-camara" accept="image/jpeg,image/png,image/webp" capture="environment" (change)="onFotosSelected($event)">
+          <input type="file" id="fotos" accept="image/jpeg,image/png,image/webp" multiple (change)="onFotosSelected($event)">
+          <p class="texto-suave mt-1 mb-0" aria-live="polite">
+            {{ fotos().length > 0 ? fotos().length + ' de 5 fotografías adjuntas' : 'Ninguna fotografía seleccionada' }}
+          </p>
+          <div class="miniaturas" *ngIf="fotos().length > 0">
+            <div class="miniatura" *ngFor="let f of fotos(); let i = index">
+              <img [src]="f.previewUrl" [alt]="'Fotografía ' + (i + 1) + ': ' + f.file.name">
+              <button type="button" [attr.aria-label]="'Quitar fotografía ' + (i + 1)" (click)="quitarFoto(i)">×</button>
+            </div>
+          </div>
+        </div>
+
+        <ul class="aviso aviso--error mt-1" *ngIf="rechazosFotos().length > 0" role="alert" style="display:block;padding-left:2rem">
+          <li *ngFor="let r of rechazosFotos()">{{ r }}</li>
+        </ul>
+        <p class="mensaje-campo">{{ errFotos() }}</p>
+      </div>
+    </section>
+
+    <div class="acciones mt-1">
+      <button class="boton boton--grande" type="submit" [disabled]="enviando()">
+        {{ enviando() ? 'Enviando reporte...' : 'Enviar reporte →' }}
+      </button>
+      <a class="boton boton--secundario boton--grande" [routerLink]="esSupervisor() ? '/panel' : '/mis-incidencias'">Cancelar</a>
+    </div>
+  </form>
+</main>
+<app-footer />

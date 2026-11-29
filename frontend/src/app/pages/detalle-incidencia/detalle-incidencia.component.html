@@ -1,0 +1,324 @@
+<app-navbar />
+<main>
+  <p class="mb-1">
+    <a [routerLink]="esReportante() ? '/mis-incidencias' : '/panel'">
+      ← {{ esReportante() ? 'Volver a seguimiento de incidencias' : 'Volver al panel' }}
+    </a>
+  </p>
+
+  <div class="aviso aviso--info" *ngIf="cargando()">
+    <p>Cargando información de la incidencia...</p>
+  </div>
+
+  <div class="aviso aviso--error" *ngIf="errorCarga()">
+    <p><strong>{{ errorCarga() }}</strong></p>
+  </div>
+
+  <ng-container *ngIf="!cargando() && data() as d">
+    <div class="encabezado-pagina">
+      <div>
+        <h1><span class="referencia">{{ d.incidencia.numeroReferencia }}</span></h1>
+        <p style="margin:0.15rem 0 0; font-weight:600; color:var(--tinta)">{{ d.incidencia.categoria }}</p>
+        <p>{{ d.incidencia.edificio }} — {{ d.incidencia.espacio }}</p>
+      </div>
+      <div class="acciones">
+        <span class="estado" [ngClass]="estadoCss(d.incidencia.estado)">{{ etiquetaEstado(d.incidencia.estado) }}</span>
+        <span class="urgencia" *ngIf="d.incidencia.urgencia" [ngClass]="urgenciaCss(d.incidencia.urgencia)">
+          Urgencia: {{ etiquetaUrgencia(d.incidencia.urgencia) }}
+        </span>
+        <span class="unidad unidad--sin" *ngIf="!esReportante() && !d.incidencia.unidadDestino">Sin redirigir</span>
+        <a class="boton boton--secundario boton--chico" [routerLink]="['/comprobante', d.incidencia.idIncidencia]">Comprobante</a>
+        <button class="boton boton--secundario boton--chico" type="button" (click)="imprimir()">Descargar PDF</button>
+      </div>
+    </div>
+
+    <div class="aviso aviso--senal" *ngIf="rol() === 'supervisor' && !d.incidencia.urgencia && d.incidencia.urgenciaPropuesta" role="status">
+      <p><strong>Urgencia {{ d.incidencia.urgenciaPropuesta }} propuesta por ser {{ d.incidencia.categoria.toLowerCase() }}.</strong> Confírmela o ajústela antes de redirigir el reporte.</p>
+    </div>
+
+    <div class="aviso aviso--info" *ngIf="rol() === 'supervisor' && d.incidencia.estado === 'finalizada' && d.incidencia.pendienteConformidad" role="status">
+      <p><strong>Pendiente de su conformidad.</strong> {{ d.incidencia.unidadDestino || 'La unidad' }} marcó el trabajo como terminado. Verifique si quedó bien.</p>
+    </div>
+
+    <div class="detalle">
+      <div>
+        <section class="panel" *ngIf="esReportante()">
+          <h2 class="seccion-titulo">Estado actual</h2>
+          <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap">
+            <span class="estado" [ngClass]="estadoCss(d.incidencia.estado)">{{ etiquetaEstado(d.incidencia.estado) }}</span>
+            <span class="texto-suave" *ngIf="d.incidencia.estado !== 'descartada'">
+              {{ mensajeProgresoReportante(d.incidencia.estado, d.incidencia.unidadDestino) }}
+            </span>
+          </div>
+          <div class="aviso aviso--error mb-0 mt-1" *ngIf="d.incidencia.estado === 'descartada'">
+            <p><strong>Este reporte fue descartado.</strong> Motivo: {{ d.incidencia.criterioCierre }}</p>
+          </div>
+        </section>
+
+        <section class="panel" *ngIf="d.incidencia.criterioCierre">
+          <h2 class="seccion-titulo">
+            {{ d.incidencia.estado === 'finalizada' ? 'Resolución registrada' : 'Motivo del descarte' }}
+          </h2>
+          <p class="descripcion-reporte mt-0"
+             [style.border-left-color]="d.incidencia.estado === 'finalizada' ? 'var(--st-finalizada)' : 'var(--st-descartada)'">
+            {{ d.incidencia.criterioCierre }}
+          </p>
+          <p class="texto-suave mt-1 mb-0" *ngIf="d.incidencia.fechaCierre">
+            Registrado el {{ fechaHoraLarga(d.incidencia.fechaCierre) }}.
+          </p>
+        </section>
+
+        <section class="panel">
+          <h2 class="seccion-titulo">Datos del reporte</h2>
+          <dl class="datos">
+            <dt>Estado</dt>
+            <dd>{{ etiquetaEstado(d.incidencia.estado) }}</dd>
+
+            <dt>Categoría del daño</dt>
+            <dd>{{ d.incidencia.categoria }}</dd>
+
+            <dt>Ubicación</dt>
+            <dd>{{ d.incidencia.ubicacion }}</dd>
+
+            <dt>Reportado por</dt>
+            <dd>
+              {{ d.incidencia.reportante }}
+              <span class="texto-suave" *ngIf="d.incidencia.idUsuarioIngreso !== d.incidencia.idUsuarioReportante">
+                (ingresado por {{ d.incidencia.ingresadoPor }})
+              </span>
+            </dd>
+
+            <dt>Departamento / unidad</dt>
+            <dd>{{ d.incidencia.departamento }}</dd>
+
+            <dt>Fecha de envío</dt>
+            <dd>{{ fechaHoraLarga(d.incidencia.fechaRegistro) }}</dd>
+
+            <dt>Urgencia</dt>
+            <dd>
+              <span class="urgencia" [ngClass]="urgenciaCss(d.incidencia.urgencia)">
+                {{ etiquetaUrgencia(d.incidencia.urgencia) }}
+              </span>
+              <span class="texto-suave" *ngIf="!d.incidencia.urgencia && d.incidencia.urgenciaPropuesta">
+                (propuesta: {{ d.incidencia.urgenciaPropuesta }})
+              </span>
+            </dd>
+
+            <dt *ngIf="d.incidencia.unidadDestino || !esReportante()">Unidad de atención</dt>
+            <dd *ngIf="d.incidencia.unidadDestino || !esReportante()">
+              <span class="unidad" [class.unidad--sin]="!d.incidencia.unidadDestino">
+                {{ d.incidencia.unidadDestino || 'Sin redirigir' }}
+              </span>
+            </dd>
+          </dl>
+          <p class="descripcion-reporte">{{ d.incidencia.descripcion }}</p>
+        </section>
+
+        <section class="panel">
+          <h2 class="seccion-titulo">Fotografías ({{ d.evidencias.length }})</h2>
+          <div class="galeria">
+            <figure *ngFor="let ev of d.evidencias">
+              <a *ngIf="fotoUrls()[ev.idEvidencia] as url; else fotoCargando"
+                 [href]="url" target="_blank" rel="noopener" [title]="ev.nombreArchivo">
+                <img [src]="url" [alt]="ev.nombreArchivo">
+              </a>
+              <ng-template #fotoCargando>
+                <p class="texto-suave">{{ fotoError() ? 'No se pudo cargar la foto.' : 'Cargando...' }}</p>
+              </ng-template>
+            </figure>
+          </div>
+        </section>
+
+        <section class="panel" *ngIf="!esReportante()">
+          <h2 class="seccion-titulo">Historial de movimientos</h2>
+          <ol class="linea-tiempo">
+            <li *ngFor="let h of d.lineaTiempo" [ngClass]="claseLineaTiempo(h)">
+              <strong>{{ tituloLineaTiempo(h) }}</strong>
+              <span class="cuando">{{ fechaHoraLarga(h.fecha) }} · {{ h.usuario }}</span>
+              <p class="nota" *ngIf="h.comentario">{{ h.comentario }}</p>
+            </li>
+          </ol>
+        </section>
+      </div>
+
+      <aside class="acciones-rol">
+        <div class="aviso aviso--exito" *ngIf="mensajeExito()" role="status">
+          <p>{{ mensajeExito() }}</p>
+        </div>
+        <div class="aviso aviso--error" *ngIf="mensajeErrorAccion()" role="alert">
+          <p>{{ mensajeErrorAccion() }}</p>
+        </div>
+
+        <section class="panel" *ngIf="esReportante()">
+          <h2 class="seccion-titulo">Cambios de estado</h2>
+          <ol class="linea-tiempo">
+            <li *ngFor="let h of cambiosEstadoSolo(d.lineaTiempo)">
+              <strong>{{ tituloLineaTiempo(h) }}</strong>
+              <span class="cuando">{{ fechaHoraLarga(h.fecha) }}</span>
+              <p class="nota" *ngIf="h.comentario">{{ h.comentario }}</p>
+            </li>
+          </ol>
+        </section>
+
+        <ng-container *ngIf="rol() === 'supervisor'">
+          <section class="panel" *ngIf="puede('registrar_conformidad')">
+            <h2 class="seccion-titulo">Conformidad del trabajo</h2>
+            <form (submit)="enviarConformidad($event)">
+              <fieldset class="campo">
+                <legend class="solo-lectores">Conformidad</legend>
+                <div class="opciones-categoria" style="grid-template-columns:1fr">
+                  <label class="opcion">
+                    <input type="radio" name="conforme" [value]="true" [(ngModel)]="conformeValor"> Sí, quedó conforme
+                  </label>
+                  <label class="opcion">
+                    <input type="radio" name="conforme" [value]="false" [(ngModel)]="conformeValor"> No: reabrir para revisión
+                  </label>
+                </div>
+              </fieldset>
+
+              <div class="campo" *ngIf="!conformeValor">
+                <label for="observacion">¿Qué falta o qué sigue mal?</label>
+                <textarea id="observacion" name="observacion" [(ngModel)]="observacionConformidad" style="min-height:5rem"
+                          placeholder="Describa lo pendiente para que la unidad lo revise."></textarea>
+              </div>
+
+              <button class="boton boton--ancho" type="submit" [disabled]="procesando()">Registrar conformidad</button>
+            </form>
+          </section>
+
+          <section class="panel" *ngIf="puede('reabrir')">
+            <h2 class="seccion-titulo">Reabrir incidencia</h2>
+            <p class="texto-suave">Si este reporte fue descartado por error, puede reabrirlo a estado <strong>en proceso</strong>.</p>
+            <button class="boton boton--ancho" type="button" [disabled]="procesando()" (click)="reabrirIncidencia()">
+              Reabrir reporte
+            </button>
+          </section>
+
+          <section class="panel" *ngIf="puede('asignar_urgencia') || puede('redirigir') || puede('descartar')">
+            <h2 class="seccion-titulo">Gestión del supervisor</h2>
+            <form (submit)="guardarUrgencia($event)" *ngIf="puede('asignar_urgencia')">
+              <fieldset class="campo">
+                <legend class="etiqueta">Nivel de urgencia</legend>
+                <div class="segmentado">
+                  <label class="seg--alta"><input type="radio" name="urgencia" value="alta" [(ngModel)]="urgenciaSeleccionada">Alta</label>
+                  <label><input type="radio" name="urgencia" value="media" [(ngModel)]="urgenciaSeleccionada">Media</label>
+                  <label><input type="radio" name="urgencia" value="baja" [(ngModel)]="urgenciaSeleccionada">Baja</label>
+                </div>
+              </fieldset>
+              <button class="boton boton--ancho" type="submit" [disabled]="procesando()">Guardar urgencia</button>
+            </form>
+
+            <ng-container *ngIf="puede('redirigir')">
+              <hr>
+              <form (submit)="redirigirReporte($event)">
+                <div class="campo">
+                  <label for="unidad">Enviar a la unidad</label>
+                  <select id="unidad" name="unidad" [(ngModel)]="unidadSeleccionada">
+                    <option value="">Seleccione la unidad</option>
+                    <option value="Mantenimiento">Mantenimiento</option>
+                    <option value="Desarrollo Físico">Desarrollo Físico</option>
+                  </select>
+                </div>
+                <button class="boton boton--ancho" type="submit" [disabled]="procesando()">Redirigir reporte</button>
+              </form>
+            </ng-container>
+
+            <ng-container *ngIf="puede('descartar')">
+              <hr>
+              <details>
+                <summary class="etiqueta" style="cursor:pointer;display:list-item">Descartar reporte</summary>
+                <form class="mt-1" (submit)="descartarSupervisor($event)">
+                  <div class="campo">
+                    <label for="criterio-descarte">Motivo del descarte</label>
+                    <span class="ayuda">Mínimo 10 caracteres.</span>
+                    <textarea id="criterio-descarte" name="criterioDescarte" [(ngModel)]="criterioDescarte" style="min-height:5rem"></textarea>
+                  </div>
+                  <button class="boton boton--peligro boton--ancho" type="submit" [disabled]="procesando()">Descartar</button>
+                </form>
+              </details>
+            </ng-container>
+          </section>
+        </ng-container>
+
+        <ng-container *ngIf="rol() === 'admin-df'">
+          <div class="aviso aviso--info" *ngIf="d.incidencia.unidadDestino === 'Mantenimiento'">
+            <p>Asignada a <strong>Mantenimiento</strong>. Puede supervisar su avance; los cambios de estado los realiza Mantenimiento.</p>
+          </div>
+
+          <ng-container *ngIf="d.incidencia.unidadDestino === 'Desarrollo Físico'">
+            <section class="panel" *ngIf="puede('delegar_mantenimiento')">
+              <h2 class="seccion-titulo">Asignación de atención</h2>
+              <p class="texto-suave">Si la reparación corresponde a Mantenimiento, deléguelo. Si la atiende su unidad, márquelo como asignada.</p>
+              <button class="boton boton--ancho" type="button" [disabled]="procesando()" (click)="delegarAMantenimiento()">
+                Delegar a Mantenimiento
+              </button>
+              <hr>
+              <button class="boton boton--secundario boton--ancho" type="button" [disabled]="procesando()" (click)="asignarDirectoAdmin()">
+                Atiende Desarrollo Físico (Asignar)
+              </button>
+            </section>
+
+            <section class="panel" *ngIf="transicionesAdmin(d.incidencia.estado).length > 0">
+              <ng-container *ngTemplateOutlet="formAdminAcciones; context: { estadoActual: d.incidencia.estado, urgenciaActual: d.incidencia.urgencia }"></ng-container>
+            </section>
+          </ng-container>
+        </ng-container>
+
+        <ng-container *ngIf="rol() === 'admin-mant'">
+          <section class="panel" *ngIf="transicionesAdmin(d.incidencia.estado).length > 0 || puede('reajustar_urgencia')">
+            <h2 class="seccion-titulo">Gestión de atención</h2>
+            <ng-container *ngTemplateOutlet="formAdminAcciones; context: { estadoActual: d.incidencia.estado, urgenciaActual: d.incidencia.urgencia }"></ng-container>
+          </section>
+        </ng-container>
+
+        <ng-template #formAdminAcciones let-estadoActual="estadoActual" let-urgenciaActual="urgenciaActual">
+          <form (submit)="guardarEstadoAdmin($event)" *ngIf="transicionesAdmin(estadoActual).length > 0">
+            <div class="campo">
+              <label for="nuevo-estado">Cambiar estado</label>
+              <select id="nuevo-estado" name="nuevoEstado" [(ngModel)]="nuevoEstadoAdmin">
+                <option value="">Seleccione el nuevo estado</option>
+                <option *ngFor="let t of transicionesAdmin(estadoActual)" [value]="t.valor">{{ t.etiqueta }}</option>
+              </select>
+            </div>
+
+            <div class="campo" *ngIf="nuevoEstadoAdmin === 'asignada'">
+              <label for="nota-asignacion">Nota de asignación (opcional)</label>
+              <input type="text" id="nota-asignacion" name="notaAsignacion" [(ngModel)]="notaAsignacion"
+                     placeholder="Ej.: Técnico asignado.">
+            </div>
+
+            <div class="campo" *ngIf="nuevoEstadoAdmin === 'finalizada' || nuevoEstadoAdmin === 'descartada'">
+              <label for="criterio">Criterio de cierre <span class="obligatorio">*</span></label>
+              <span class="ayuda">Describa lo realizado o el motivo del cierre (mínimo 10 caracteres).</span>
+              <textarea id="criterio" name="criterio" [(ngModel)]="criterioAdmin"
+                        placeholder="Ej.: Se reparó el tomacorriente y se verificó voltaje."></textarea>
+              <p class="contador">
+                {{ criterioAdmin.trim().length < 10
+                    ? 'Faltan ' + (10 - criterioAdmin.trim().length) + ' caracteres'
+                    : criterioAdmin.trim().length + ' caracteres' }}
+              </p>
+            </div>
+
+            <button class="boton boton--ancho" type="submit" [disabled]="procesando()">Guardar estado</button>
+          </form>
+
+          <ng-container *ngIf="puede('reajustar_urgencia')">
+            <hr *ngIf="transicionesAdmin(estadoActual).length > 0">
+            <form (submit)="guardarUrgencia($event)">
+              <fieldset class="campo">
+                <legend class="etiqueta">Reajustar urgencia</legend>
+                <div class="segmentado">
+                  <label class="seg--alta"><input type="radio" name="reajuste" value="alta" [(ngModel)]="urgenciaSeleccionada">Alta</label>
+                  <label><input type="radio" name="reajuste" value="media" [(ngModel)]="urgenciaSeleccionada">Media</label>
+                  <label><input type="radio" name="reajuste" value="baja" [(ngModel)]="urgenciaSeleccionada">Baja</label>
+                </div>
+              </fieldset>
+              <button class="boton boton--secundario boton--ancho" type="submit" [disabled]="procesando()">Guardar reajuste</button>
+            </form>
+          </ng-container>
+        </ng-template>
+      </aside>
+    </div>
+  </ng-container>
+</main>
+<app-footer />

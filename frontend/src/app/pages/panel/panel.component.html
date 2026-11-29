@@ -1,0 +1,243 @@
+<app-navbar />
+<main [class.vista-detalle-movil]="vistaDetalleMovil()">
+  <div class="encabezado-pagina encabezado-lista">
+    <div>
+      <span class="etiqueta-sistema">CENTRO DE MONITOREO</span>
+      <h1>Panel de incidencias</h1>
+      <p *ngIf="rol() === 'supervisor'">Seleccione un reporte de la lista para ver su resumen y acceder a su gestión.</p>
+      <p *ngIf="rol() === 'admin-df'">Bandeja operativa de Desarrollo Físico y Mantenimiento.</p>
+      <p *ngIf="rol() === 'admin-mant'">Bandeja operativa de Mantenimiento.</p>
+    </div>
+    <a class="boton" routerLink="/nueva-incidencia" *ngIf="rol() === 'supervisor'">+ Registrar incidencia</a>
+  </div>
+
+  <!-- Indicadores y filtros rápidos -->
+  <div class="resumen-panel" role="group" aria-label="Filtros rápidos">
+    <button class="chip" type="button" [attr.aria-pressed]="chipActivo() === 'abiertas'" (click)="toggleChip('abiertas')">
+      <span>Activas en curso</span>
+      <strong>{{ countAbiertas() }}</strong>
+    </button>
+    <button class="chip" type="button" *ngIf="rol() === 'supervisor'" [attr.aria-pressed]="chipActivo() === 'sin-unidad'" (click)="toggleChip('sin-unidad')">
+      <span>Sin redirigir</span>
+      <strong>{{ countSinUnidad() }}</strong>
+    </button>
+    <button class="chip chip--senal" type="button" [attr.aria-pressed]="chipActivo() === 'alta'" (click)="toggleChip('alta')">
+      <span>Emergencia / Urgencia alta</span>
+      <strong>{{ countAlta() }}</strong>
+    </button>
+    <button class="chip chip--exito" type="button" *ngIf="rol() === 'supervisor'" [attr.aria-pressed]="chipActivo() === 'conformidad'" (click)="toggleChip('conformidad')">
+      <span>Pendiente conformidad</span>
+      <strong>{{ countConformidad() }}</strong>
+    </button>
+  </div>
+
+  <!-- Filtros -->
+  <section class="panel mb-1 panel-filtros" style="padding: 1rem 1.25rem;">
+    <form class="filtros filtros--panel mb-0" role="search" [class.filtros--abiertos]="filtrosAbiertos()" (submit)="$event.preventDefault()">
+      <div class="campo">
+        <label for="f-buscar">Buscar</label>
+        <input type="search" id="f-buscar" [(ngModel)]="buscar" name="buscar" placeholder="Código, tipo, edificio...">
+      </div>
+      <button type="button" class="boton boton--secundario boton--chico boton-filtros"
+              [attr.aria-expanded]="filtrosAbiertos()" aria-controls="f-estado"
+              (click)="filtrosAbiertos.set(!filtrosAbiertos())">
+        Filtros<span class="contador-filtros" *ngIf="filtrosActivos() > 0">{{ filtrosActivos() }}</span>
+      </button>
+      <div class="campo filtro-extra">
+        <label for="f-estado">Estado</label>
+        <select id="f-estado" [(ngModel)]="filtroEstado" name="estado">
+          <option value="">Todos</option>
+          <option value="recibida">Recibida</option>
+          <option value="asignada">Asignada</option>
+          <option value="en proceso">En proceso</option>
+          <option value="finalizada">Finalizada</option>
+          <option value="descartada">Descartada</option>
+        </select>
+      </div>
+      <div class="campo filtro-extra">
+        <label for="f-urgencia">Urgencia</label>
+        <select id="f-urgencia" [(ngModel)]="filtroUrgencia" name="urgencia">
+          <option value="">Todas</option>
+          <option value="alta">Alta</option>
+          <option value="media">Media</option>
+          <option value="baja">Baja</option>
+          <option value="sin">Sin asignar</option>
+        </select>
+      </div>
+      <div class="campo filtro-extra" *ngIf="rol() === 'supervisor' || rol() === 'admin-df'">
+        <label for="f-unidad">Unidad</label>
+        <select id="f-unidad" [(ngModel)]="filtroUnidad" name="unidad">
+          <option value="">Todas</option>
+          <option value="sin" *ngIf="rol() === 'supervisor'">Sin redirigir</option>
+          <option value="Desarrollo Físico">Desarrollo Físico</option>
+          <option value="Mantenimiento">Mantenimiento</option>
+        </select>
+      </div>
+      <div class="campo filtro-extra">
+        <label for="f-desde">Desde</label>
+        <input type="date" id="f-desde" [(ngModel)]="filtroDesde" name="desde">
+      </div>
+      <div class="campo filtro-extra">
+        <label for="f-hasta">Hasta</label>
+        <input type="date" id="f-hasta" [(ngModel)]="filtroHasta" name="hasta">
+      </div>
+    </form>
+  </section>
+
+  <div class="aviso aviso--info" *ngIf="cargando()">
+    <p>Sincronizando incidencias...</p>
+  </div>
+
+  <div class="aviso aviso--error" *ngIf="errorCarga()" role="alert">
+    <p>{{ errorCarga() }} <button class="boton boton--secundario boton--chico" type="button" (click)="cargar()">Reintentar</button></p>
+  </div>
+
+  <!-- Bandeja: lista a la izquierda y vista rápida a la derecha (en celular, una a la vez) -->
+  <div class="bandeja-dividida bandeja-movil" [class.ver-detalle]="vistaDetalleMovil()" *ngIf="!cargando() && !errorCarga()">
+    <section class="bandeja-lista" aria-label="Listado de incidencias">
+      <div class="bandeja-lista__barra">
+        <span><strong>{{ filtradas().length }}</strong> de {{ todas().length }} reportes</span>
+        <div class="bandeja-lista__orden">
+          <span class="orden-etiqueta">Ordenar:</span>
+          <button type="button" class="link-orden" [class.activo]="ordenColumna() === 'urgencia'" (click)="ordenarPor('urgencia')"
+                  [title]="ordenColumna()==='urgencia' ? (ordenAsc() ? 'Mayor urgencia primero' : 'Menor urgencia primero') : 'Ordenar por urgencia'">
+            Urgencia{{ ordenColumna()==='urgencia' ? (ordenAsc() ? ' ↑' : ' ↓') : '' }}
+          </button>
+          <span aria-hidden="true">|</span>
+          <button type="button" class="link-orden" [class.activo]="ordenColumna() === 'fecha'" (click)="ordenarPor('fecha')"
+                  [title]="ordenColumna()==='fecha' ? (ordenAsc() ? 'Más antiguos primero' : 'Más recientes primero') : 'Ordenar por fecha'">
+            Fecha{{ ordenColumna()==='fecha' ? (ordenAsc() ? ' ↑' : ' ↓') : '' }}
+          </button>
+          <span aria-hidden="true">|</span>
+          <button type="button" class="link-orden link-orden--limpiar" (click)="limpiarFiltros()" title="Limpiar todos los filtros">
+            ✕ Limpiar
+          </button>
+        </div>
+      </div>
+
+      <div class="panel" *ngIf="filtradas().length === 0">
+        <p class="mb-0 texto-suave">No hay incidencias que coincidan con los filtros aplicados.</p>
+      </div>
+
+      <div class="bandeja-items" *ngIf="filtradas().length > 0">
+        <button type="button"
+                class="item-bandeja"
+                [id]="'item-' + item.idIncidencia"
+                *ngFor="let item of filtradas()"
+                [class.item-bandeja--activo]="esSeleccionada(item)"
+                [class.item-bandeja--alta]="esUrgenciaAlta(item)"
+                (click)="seleccionar(item)">
+          <div class="item-bandeja__top">
+            <span class="referencia">{{ item.numeroReferencia }}</span>
+            <span class="estado" [ngClass]="estadoCss(item.estado)">{{ etiquetaEstado(item.estado) }}</span>
+          </div>
+          <div class="item-bandeja__titulo">{{ item.categoria }}</div>
+          <div class="item-bandeja__lugar">{{ item.edificio }} · {{ item.espacio }}</div>
+          <div class="item-bandeja__pie">
+            <span class="urgencia" [ngClass]="urgenciaCss(item.urgencia)">
+              {{ etiquetaUrgencia(item.urgencia) }}
+            </span>
+            <span class="texto-suave" style="font-size: 0.78rem;">{{ fechaCorta(item.fechaRegistro) }}</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <aside class="bandeja-visor" aria-label="Vista rápida del reporte">
+      <button type="button" class="boton boton--secundario boton-volver" (click)="volverALista()">
+        ← Volver a la lista
+      </button>
+      <div class="panel visor-ficha" *ngIf="itemActivo() as sel; else sinSeleccion">
+        <div class="visor-ficha__cabeza">
+          <div>
+            <span class="etiqueta-sistema">VISTA RÁPIDA DE REPORTE</span>
+            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-top:0.2rem;">
+              <h2 style="margin:0; font-size:1.35rem; color: var(--vino);">{{ sel.numeroReferencia }}</h2>
+              <span class="estado" [ngClass]="estadoCss(sel.estado)">{{ etiquetaEstado(sel.estado) }}</span>
+              <span class="urgencia" [ngClass]="urgenciaCss(sel.urgencia)">
+                {{ etiquetaUrgencia(sel.urgencia) }}
+                <small *ngIf="!sel.urgencia && sel.urgenciaPropuesta"> (prop. {{ sel.urgenciaPropuesta }})</small>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="visor-progreso" *ngIf="sel.estado !== 'descartada'; else avisoDescartada">
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 1" [class.actual]="pasoActual(sel.estado) === 1">
+            <span class="paso-punto">1</span>
+            <span>Recibida</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 2"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 2" [class.actual]="pasoActual(sel.estado) === 2">
+            <span class="paso-punto">2</span>
+            <span>Asignada</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 3"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 3" [class.actual]="pasoActual(sel.estado) === 3">
+            <span class="paso-punto">3</span>
+            <span>En proceso</span>
+          </div>
+          <div class="paso-linea" [class.hecho]="pasoActual(sel.estado) >= 4"></div>
+          <div class="paso-nodo" [class.hecho]="pasoActual(sel.estado) >= 4" [class.actual]="pasoActual(sel.estado) === 4">
+            <span class="paso-punto">✓</span>
+            <span>Finalizada</span>
+          </div>
+        </div>
+        <ng-template #avisoDescartada>
+          <div class="aviso aviso--error" style="margin-top: 1rem;">
+            <p>Este reporte fue marcado como <strong>Descartado</strong>.</p>
+          </div>
+        </ng-template>
+
+        <div class="aviso aviso--senal" *ngIf="sel.pendienteConformidad" style="margin-top: 1rem;">
+          <p><strong>Pendiente de conformidad:</strong> El trabajo finalizó y espera validación de cierre.</p>
+        </div>
+
+        <dl class="datos visor-datos">
+          <dt>Categoría</dt>
+          <dd>{{ sel.categoria }}</dd>
+
+          <dt>Edificio</dt>
+          <dd>{{ sel.edificio }}</dd>
+
+          <dt>Espacio / aula</dt>
+          <dd>{{ sel.espacio }}</dd>
+
+          <dt>Unidad asignada</dt>
+          <dd>
+            <span class="unidad" [class.unidad--sin]="!sel.unidadDestino">
+              {{ sel.unidadDestino || 'Sin redirigir aún' }}
+            </span>
+          </dd>
+
+          <dt>Reportado por</dt>
+          <dd>{{ sel.reportante }}</dd>
+
+          <dt>Fecha y hora</dt>
+          <dd>{{ fechaCorta(sel.fechaRegistro) }} a las {{ horaCorta(sel.fechaRegistro) }}</dd>
+        </dl>
+
+        <div class="descripcion-reporte" *ngIf="sel.descripcion">
+          <strong style="display:block; font-size:0.78rem; color:var(--tinta-suave); margin-bottom:0.25rem;">DESCRIPCIÓN DEL DAÑO</strong>
+          {{ sel.descripcion }}
+        </div>
+
+        <div class="visor-acciones">
+          <a class="boton boton--grande" [routerLink]="['/incidencia', sel.idIncidencia]">
+            Gestionar y ver fotos →
+          </a>
+          <a class="boton boton--secundario boton--grande" [routerLink]="['/comprobante', sel.idIncidencia]">
+            Comprobante
+          </a>
+        </div>
+      </div>
+
+      <ng-template #sinSeleccion>
+        <div class="panel" style="text-align:center; padding: 3rem 1.5rem;">
+          <p class="texto-suave mb-0">Seleccione una incidencia de la lista para ver su resumen operativo.</p>
+        </div>
+      </ng-template>
+    </aside>
+  </div>
+</main>
+<app-footer />

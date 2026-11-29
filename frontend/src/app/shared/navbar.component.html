@@ -1,0 +1,54 @@
+<header class="barra" [class.abierta]="menuAbierto()" *ngIf="usuario() as u">
+  <div class="barra__superior">
+    <a class="marca" [routerLink]="rutaInicio()">
+
+      <span class="marca__textos">
+        <span class="marca__facultad">UES · Facultad Multidisciplinaria Oriental</span>
+        <span class="marca__titulo">SIRIC</span>
+        <span class="marca__subtitulo">Sistema de Incidencias y Reportes de Infraestructura del Campus</span>
+      </span>
+    </a>
+
+    <button
+      class="boton-menu"
+      type="button"
+      [attr.aria-expanded]="menuAbierto()"
+      aria-controls="menu-principal"
+      (click)="menuAbierto.set(!menuAbierto())">
+      <span aria-hidden="true">{{ menuAbierto() ? '✕' : '☰' }}</span>
+      {{ menuAbierto() ? 'Cerrar' : 'Menú' }}
+    </button>
+
+    <div class="usuario-actual">
+      <div class="usuario-caja">
+        <strong>{{ u.nombreCompleto }}</strong>
+        <small>{{ detalleRol() }}</small>
+      </div>
+      <a [routerLink]="'/cambiar-contrasena'" class="usuario-salir" style="font-weight:400; opacity:0.82" (click)="menuAbierto.set(false)">Cambiar contraseña</a>
+      <a href="#" class="usuario-salir" (click)="salir($event)">Cerrar sesión</a>
+    </div>
+  </div>
+
+  <div class="barra__nav-franja">
+    <nav class="nav" id="menu-principal" aria-label="Principal">
+      <a *ngFor="let item of menuItems()"
+         [routerLink]="item.ruta"
+         routerLinkActive="activo"
+         #rla="routerLinkActive"
+         [attr.aria-current]="rla.isActive ? 'page' : null"
+         (click)="menuAbierto.set(false)">
+        {{ item.etiqueta }}
+        <span class="nav__contador" *ngIf="item.esAvisos && sinLeer() > 0" [attr.aria-label]="sinLeer() + ' sin leer'">
+          {{ sinLeer() }}
+        </span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<div class="aviso aviso--error aviso-acceso" *ngIf="avisoAcceso()" role="alert">
+  <p>
+    <strong>Acceso denegado.</strong> {{ avisoAcceso() }}
+    <button type="button" class="boton boton--secundario boton--chico" (click)="cerrarAviso()">Entendido</button>
+  </p>
+</div>
