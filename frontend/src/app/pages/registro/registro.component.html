@@ -1,0 +1,88 @@
+<div class="acceso-simple">
+  <header class="barra">
+    <div class="barra__superior">
+      <a class="marca" routerLink="/login">
+
+        <span class="marca__textos">
+          <span class="marca__facultad">UES · Facultad Multidisciplinaria Oriental</span>
+          <span class="marca__titulo">SIRIC</span>
+          <span class="marca__subtitulo">Centro de Control de Incidencias del Campus</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <main class="acceso-simple__cuerpo">
+    <div class="acceso__caja" style="max-width: 520px;">
+
+      <h1>Registro de usuario</h1>
+      <p class="texto-suave mb-1">Cree su cuenta institucional para reportar daños y dar seguimiento en vivo.</p>
+
+      <div class="resumen-errores visible" *ngIf="resumenErrores().length > 0" role="alert">
+        <h2>{{ resumenErrores().length === 1 ? 'Falta 1 dato para enviar' : 'Faltan ' + resumenErrores().length + ' datos para enviar' }}</h2>
+        <ul>
+          <li *ngFor="let e of resumenErrores()">{{ e }}</li>
+        </ul>
+      </div>
+
+      <form (ngSubmit)="onSubmit()" novalidate>
+        <div class="fila-campos">
+          <div class="campo" [class.campo--error]="errNombre()">
+            <label for="nombre">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input type="text" id="nombre" name="nombre" [(ngModel)]="nombre" autocomplete="given-name" required>
+            <p class="mensaje-campo">{{ errNombre() }}</p>
+          </div>
+          <div class="campo" [class.campo--error]="errApellido()">
+            <label for="apellido">Apellido <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input type="text" id="apellido" name="apellido" [(ngModel)]="apellido" autocomplete="family-name" required>
+            <p class="mensaje-campo">{{ errApellido() }}</p>
+          </div>
+        </div>
+
+        <div class="campo" [class.campo--error]="errCorreo()">
+          <label for="correo">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="email" id="correo" name="correo" [(ngModel)]="correo" placeholder="usuario@ues.edu.sv" autocomplete="email" inputmode="email" required>
+          <p class="mensaje-campo">{{ errCorreo() }}</p>
+        </div>
+
+        <div class="campo" [class.campo--error]="errTipo()">
+          <label for="tipo">Vínculo con la Facultad <span class="obligatorio" aria-hidden="true">*</span></label>
+          <select id="tipo" name="tipo" [(ngModel)]="tipoComunidad" required>
+            <option value="">Seleccione una opción...</option>
+            <option value="Docente">Docente</option>
+            <option value="Estudiante">Estudiante</option>
+            <option value="Personal administrativo">Personal administrativo</option>
+            <option value="Ordenanza">Ordenanza</option>
+          </select>
+          <p class="mensaje-campo">{{ errTipo() }}</p>
+        </div>
+
+        <div class="campo" [class.campo--error]="errDepto()">
+          <label for="departamento">Departamento o unidad <span class="obligatorio" aria-hidden="true">*</span></label>
+          <input type="text" id="departamento" name="departamento" [(ngModel)]="departamento"
+                 placeholder="Ej.: Departamento de Ingeniería y Arquitectura" required>
+          <p class="mensaje-campo">{{ errDepto() }}</p>
+        </div>
+
+        <div class="fila-campos">
+          <div class="campo" [class.campo--error]="errClave()">
+            <label for="contrasena">Contraseña <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input type="password" id="contrasena" name="contrasena" [(ngModel)]="contrasena" placeholder="Mínimo 8 caracteres" autocomplete="new-password" minlength="8" required>
+            <p class="mensaje-campo">{{ errClave() }}</p>
+          </div>
+          <div class="campo" [class.campo--error]="errConfirmar()">
+            <label for="confirmar">Repita la contraseña <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input type="password" id="confirmar" name="confirmar" [(ngModel)]="confirmar" autocomplete="new-password" required>
+            <p class="mensaje-campo">{{ errConfirmar() }}</p>
+          </div>
+        </div>
+
+        <button class="boton boton--ancho boton--grande" type="submit" [disabled]="cargando()">
+          {{ cargando() ? 'Creando cuenta...' : 'Crear cuenta' }}
+        </button>
+      </form>
+
+      <p class="mt-1 texto-suave">¿Ya tiene cuenta? <a routerLink="/login">Iniciar sesión</a></p>
+    </div>
+  </main>
+</div>

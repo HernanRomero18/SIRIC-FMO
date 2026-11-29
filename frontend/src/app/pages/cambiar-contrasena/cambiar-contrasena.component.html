@@ -1,0 +1,39 @@
+<main class="contenedor" style="max-width:480px; margin:2.5rem auto; padding:0 1rem;">
+  <div class="panel">
+    <h1 class="titulo-pagina" style="margin-bottom:1.5rem;">Cambiar contraseña</h1>
+
+    <div class="aviso aviso--error mb-1" *ngIf="error()" role="alert">
+      <p>{{ error() }}</p>
+    </div>
+
+    <div class="campo">
+      <label for="clave-actual">Contraseña actual <span class="obligatorio">*</span></label>
+      <input type="password" id="clave-actual" [(ngModel)]="claveActual"
+             autocomplete="current-password" placeholder="Contraseña actual">
+    </div>
+
+    <div class="campo">
+      <label for="clave-nueva">Nueva contraseña <span class="obligatorio">*</span></label>
+      <input type="password" id="clave-nueva" [(ngModel)]="claveNueva"
+             autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+    </div>
+
+    <div class="campo">
+      <label for="clave-confirma">Confirmar nueva contraseña <span class="obligatorio">*</span></label>
+      <input type="password" id="clave-confirma" [(ngModel)]="claveConfirma"
+             autocomplete="new-password" placeholder="Repita la nueva contraseña">
+    </div>
+
+    <div class="acciones mt-1">
+      <button type="button" class="boton boton--grande"
+              [disabled]="enviando()"
+              (click)="guardar()">
+        {{ enviando() ? 'Guardando...' : 'Guardar contraseña' }}
+      </button>
+      <button type="button" class="boton boton--secundario boton--grande"
+              (click)="cancelar()">
+        Cancelar
+      </button>
+    </div>
+  </div>
+</main>
