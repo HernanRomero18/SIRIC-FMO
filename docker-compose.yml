@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:17
+    container_name: postgres_db
+    restart: unless-stopped
+    # Las fechas se guardan sin zona horaria: la base debe usar la hora de El Salvador
+    command: ["postgres", "-c", "timezone=America/El_Salvador"]
+    environment:
+      POSTGRES_USER: incidencias_user
+      POSTGRES_PASSWORD: IncidenciasFmo2026!
+      POSTGRES_DB: incidencias_fmo
+      TZ: America/El_Salvador
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_fmo:/var/lib/postgresql/data
+      # Ejecuta 01 a 04 al crear la base
+      - ./database:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U incidencias_user -d incidencias_fmo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: incidencias-fmo-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=incidencias_fmo;Username=incidencias_user;Password=IncidenciasFmo2026!;Include Error Detail=true
+      UploadsPath: /app/uploads
+      TZ: America/El_Salvador
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads_fmo:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: incidencias-fmo-web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      TZ: America/El_Salvador
+    ports:
+      - "4200:80"
+
+volumes:
+  pgdata_fmo:
+  uploads_fmo:
